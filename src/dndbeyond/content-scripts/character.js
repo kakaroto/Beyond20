@@ -1179,6 +1179,7 @@ async function handleSpecialWeaponAttacks(damages=[], damage_types=[], propertie
                 damages[i] = applySavageAttackerToFormula(damages[i]);
             }
         }
+        effects.push("Savage Attacker");
     }
 
 

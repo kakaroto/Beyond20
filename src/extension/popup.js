@@ -142,10 +142,10 @@ function populateCharacter(response) {
         e.classList.add("effects-option");
         options.append(e);
         $("#openEffects").show();
-
         e = createHTMLOption("versatile-choice", false, character_settings);
         options.append(e);
-
+        e = createHTMLOption("savage-attacker", false, character_settings);
+        options.append(e);
         e = createHTMLOption("toll-choice", false, character_settings);
         options.append(e);
 
