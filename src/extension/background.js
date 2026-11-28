@@ -3,7 +3,7 @@ var fvtt_tabs = []
 var custom_tabs = []
 var roll20_tabs = []
 var tabRemovalTimers = {};
-var currentPermissions = {origins: []};
+var currentPermissions = { origins: [] };
 var openedChangelog = false;
 var webNavigationReady = false;
 const manifest = chrome.runtime.getManifest();
@@ -225,7 +225,7 @@ function onRollFailure(request, sendResponse) {
                         addRoll20Tab(roll20Tab);
                         sendMessageToRoll20(request, settings["vtt-tab"], (failed) => {
                             if (!failed) {
-                                sendResponse({success: true, vtt: ["roll20"], error: null, request: request});
+                                sendResponse({ success: true, vtt: ["roll20"], error: null, request: request });
                             } else {
                                 sendResponse({
                                     "success": false, "vtt": null, "request": request,
@@ -341,7 +341,7 @@ function onMessage(request, sender, sendResponse) {
     } else if (request.action == "get-current-tab") {
         sendResponse(sender.tab)
     } else if (request.action == "forward") {
-        chrome.tabs.sendMessage(request.tab, request.message, {frameId: 0}, sendResponse)
+        chrome.tabs.sendMessage(request.tab, request.message, { frameId: 0 }, sendResponse)
         return true
     }
     // Due to MV3 issues and a bug in chrome 99-101, apparently we need to always call sendResponse 
@@ -366,7 +366,7 @@ function insertCSSs(tabs, css_files, callback, frame_id = 0) {
     for (let tab of tabs) {
         // Use new Manifest V3 scripting API 
         if (manifest.manifest_version >= 3) {
-            chrome.scripting.insertCSS( {
+            chrome.scripting.insertCSS({
                 target: { tabId: tab.id, frameIds: [frame_id] },
                 files: css_files
             }, callback);
@@ -378,19 +378,44 @@ function insertCSSs(tabs, css_files, callback, frame_id = 0) {
     }
 }
 
-async function executeScripts(tabs, js_files, callback, frame_id = 0) {
+async function executeScripts(
+    tabs, js_files, callback, frame_id = 0
+) {
     for (let tab of tabs) {
-        // Use new Manifest V3 scripting API 
-        if (manifest.manifest_version >= 3) {
-            console.log("Target is : ", tab);
-            chrome.scripting.executeScript( {
-                target: { tabId: tab.id, frameIds: [frame_id] },
-                files: js_files
-            }, callback);
-        } else {
-            for (let file of js_files) {
-                chrome.tabs.executeScript(tab.id, { file: file, frameId: frame_id }, callback)
+        console.log("[Beyond20] Attempting injection", {
+            tabId: tab.id,
+            url: tab.url,
+            files: js_files
+        });
+
+        try {
+            if (manifest.manifest_version >= 3) {
+                const result = await chrome.scripting.executeScript({
+                    target: {
+                        tabId: tab.id,
+                        frameIds: [frame_id]
+                    },
+                    files: js_files
+                });
+
+                console.log("[Beyond20] Injection successful", result);
+
+                if (callback) callback(result);
+            } else {
+                for (let file of js_files) {
+                    chrome.tabs.executeScript(tab.id, {
+                        file: file,
+                        frameId: frame_id
+                    }, callback);
+                }
             }
+        } catch (error) {
+            console.error("[Beyond20] Injection failed", {
+                tabId: tab.id,
+                url: tab.url,
+                files: js_files,
+                error
+            });
         }
     }
 }
@@ -398,21 +423,25 @@ async function executeScripts(tabs, js_files, callback, frame_id = 0) {
 function onTabsUpdated(id, changes, tab) {
     if (isFVTTTabAdded(tab) &&
         ((changes.url && !urlMatches(changes.url, FVTT_URL)) ||
-         (changes["status"] == "loading"))) {
+            (changes["status"] == "loading"))) {
         // Delay tab removal because the 'loading' could be caused by the injection of the page script itself
         // 100ms should be fast enough for page script but not so slow that a reload on a localhost would
         // fail to remove/add the tab, as it should
         tabRemovalTimers[id] = setTimeout(() => removeFVTTTab(id), 100);
     } else if (isCustomTabAdded(tab) &&
         ((changes.url && !isCustomDomainUrl(tab) && !isSupportedVTT(tab)) ||
-         (changes["status"] == "loading"))) {
-        // Delay tab removal because the 'loading' could be caused by the injection of the page script itself
-        // 100ms should be fast enough for page script but not so slow that a reload on a localhost would
-        // fail to remove/add the tab, as it should
-        tabRemovalTimers[id] = setTimeout(() => removeCustomTab(id), 100);
+            changes.status === "loading")) {
+
+        // Custom site scripts must be reinjected after navigation.
+        if (tabRemovalTimers[id]) {
+            clearTimeout(tabRemovalTimers[id]);
+            delete tabRemovalTimers[id];
+        }
+
+        removeCustomTab(id);
     } else if (isRoll20TabAdded(tab) &&
         ((changes.url && !urlMatches(changes.url, ROLL20_URL) && !urlMatches(changes.url, ROLL20_URL_NO_SLASH)) ||
-         (changes["status"] == "loading"))) {
+            (changes["status"] == "loading"))) {
         tabRemovalTimers[id] = setTimeout(() => removeRoll20Tab(id), 100);
     }
     /* Load Beyond20 on custom urls that have been added to our permissions */
@@ -421,6 +450,7 @@ function onTabsUpdated(id, changes, tab) {
         // Cancel tab removal if we go back to complete within 100ms as the page script loads
         if (tabRemovalTimers[id]) {
             clearTimeout(tabRemovalTimers[id]);
+            delete tabRemovalTimers[id];
         }
         if (!isFVTTTabAdded(tab) && !isCustomTabAdded(tab)) {
             // We cannot use the url or its origin, because Firefox, in its great magnificent wisdom
@@ -507,9 +537,9 @@ function listenToDiscordFrames() {
     chrome.webNavigation.onCompleted.addListener((details) => {
         if (urlMatches(details.url, ROLL20_DISCORD_ACTIVITY_DOMAIN) &&
             ((details.documentLifecycle === "active" && details.frameType == "sub_frame") ||
-              details.documentLifecycle === undefined /* Firefox... */)) {
+                details.documentLifecycle === undefined /* Firefox... */)) {
             console.log("Injecting roll20 content script into frame : ", details.frameId);
-            injectRoll20Scripts([{id: details.tabId}], details.frameId);
+            injectRoll20Scripts([{ id: details.tabId }], details.frameId);
         }
     });
     webNavigationReady = true;
@@ -538,6 +568,6 @@ action.onClicked.addListener(browserActionClicked);
 // call an API, so we call a local storage API every 20 seconds to keep it alive
 if (manifest.manifest_version >= 3) {
     setInterval(() => {
-        chrome.storage.local.get({"ignore": "me"}, () => {});
+        chrome.storage.local.get({ "ignore": "me" }, () => { });
     }, 20000);
 }
