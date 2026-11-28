@@ -793,12 +793,15 @@ class Beyond20CreateNativeActorsApplication extends FormApplication {
     }
 }
 
-Hooks.on('beyond20Request', (action, request) => Beyond20.handleBeyond20Request(action, request))
-const chatHook = fvtt_isNewer(game.version || game.data.version, "13") ? "renderChatMessageHTML" : "renderChatMessage";
-Hooks.on(chatHook, (message, html, data) => Beyond20.handleChatMessage(message, html, data));
 
 Hooks.on('init', function () {
     const foundryVersion = game.version || game.data.version;
+
+    // Register hooks once we can access the Foundry version
+    const chatHook = fvtt_isNewer(foundryVersion, "13") ? "renderChatMessageHTML" : "renderChatMessage";
+    Hooks.on(chatHook, (message, html, data) => Beyond20.handleChatMessage(message, html, data));
+    Hooks.on('beyond20Request', (action, request) => Beyond20.handleBeyond20Request(action, request))
+    
     game.settings.register("beyond20", "notifyAtLoad", {
         name: "Notify player to activate Beyond20",
         hint: "Beyond20 extension doesn't load automatically for Foundry unless permission is granted. The module can show a notification to remind the player to activate it for the current tab.",
