@@ -49,14 +49,14 @@ function escapeRoll20Macro(text) {
 }
 
 function genRoll(dice, modifiers = {}) {
-    dice = dice.replace(/ro<=([0-9]+)/, "ro<$1");
+    dice = dice.replace(/ro<=([0-9]+)/g, "ro<$1");
     dice = dice.replace(/(^|\s)+([^\s]+)min(\d+)([^\s+\-]*?)(?=[+\-\s]|$)/g, "$1{$2$4, 0d0 + $3}kh1");
     let roll = "[[" + dice;
     for (let m in modifiers) {
         let mod = modifiers[m].trim();
         if (mod.length > 0) {
             if (m === "CUSTOM")
-                mod = mod.replace(/([0-9]*d[0-9]+)/, "$1cs0cf0");
+                mod = mod.replace(/([0-9]*d[0-9]+)/g, "$1cs0cf0");
             if (["+", "-", "?", "&"].includes(mod[0])) {
                 roll += " " + mod;
             } else {
@@ -670,11 +670,13 @@ async function handleRoll(request) {
         // 'custom' || anything unexpected;
         const mod = request.modifier != undefined ? request.modifier : request.roll;
         const rname = request.name != undefined ? request.name : request.type;
+        const isStandaloneFormula = typeof request.roll === "string" &&
+            /^\s*[+-]?\s*(?:\d*d\d+(?:ro(?:=|<=|<|>=|>)\d+|(?:dl|dh|kl|kh)\d*|min\d+)*|\d+(?:\.\d+)?)(?:\s*[+-]\s*(?:\d*d\d+(?:ro(?:=|<=|<|>=|>)\d+|(?:dl|dh|kl|kh)\d*|min\d+)*|\d+(?:\.\d+)?))*\s*$/i.test(request.roll);
         roll = template(request, "simple", {
             "charname": request.character.name,
             "rname": rname,
             "mod": mod,
-            "r1": subRolls(request.roll),
+            "r1": isStandaloneFormula ? genRoll(request.roll.trim()) : subRolls(request.roll),
             "normal": 1
         });
     }
