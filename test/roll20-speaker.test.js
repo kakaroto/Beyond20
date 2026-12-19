@@ -8,7 +8,11 @@ function createRoll20Chat(names) {
     const speakers = [];
     const speakingas = { value: names[0], children: [] };
     for (const text of names) {
-        speakingas.children.push({ text, set selected(value) { if (value) speakingas.value = text; } });
+        speakingas.children.push({
+            textContent: text,
+            text: text.trim().replace(/ +/g, " "),
+            set selected(value) { if (value) speakingas.value = text; }
+        });
     }
     const button = { click: () => speakers.push(speakingas.value), after() {} };
     const chat = { querySelector: selector => selector === "textarea" ? txt : button };
