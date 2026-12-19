@@ -352,8 +352,10 @@ class DigitalDiceManager {
 
         let opened = await DigitalDiceManager._ensureRollerOpenWithRetry();
         if (opened) {
-            await DigitalDiceManager._selectRollTargetWithRetry(roll.whisper);
-            await DigitalDiceManager._wait(80);
+            if (roll.whisper || document.querySelector('button[data-testid^="diceRollTo"], [class*="rollToLabel"]')) {
+                await DigitalDiceManager._selectRollTargetWithRetry(roll.whisper);
+                await DigitalDiceManager._wait(80);
+            }
             return await DigitalDiceManager._clickRollButtonWithRetry();
         }
 
