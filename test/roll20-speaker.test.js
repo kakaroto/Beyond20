@@ -10,56 +10,22 @@ function createRoll20Chat(names) {
     for (const text of names) {
         speakingas.children.push({ text, set selected(value) { if (value) speakingas.value = text; } });
     }
-    const button = {
-        click() {
-            speakers.push(speakingas.value);
+    const button = { click: () => speakers.push(speakingas.value), after() {} };
+    const chat = { querySelector: selector => selector === "textarea" ? txt : button };
+    const r20 = loadScripts(["src/roll20/content-script.js"], {
+        getDefaultSettings: () => ({}),
+        getStoredSettings() {},
+        sendCustomEvent() {},
+        injectPageScript() {},
+        initializeAlertify() {},
+        alertQuickSettings() {},
+        E: { img: () => ({}) },
+        chrome: { runtime: { getURL: path => path, sendMessage() {}, onMessage: { addListener() {} } } },
+        document: {
+            getElementById: id => ({ "textchat-input": chat, speakingas })[id],
+            querySelector: () => button
         }
-    };
-    const r20 = loadScripts(
-        [
-            "src/common/constants.js",
-            "src/common/utils.js",
-            "src/common/settings.js",
-            "src/roll20/content-script.js"
-        ],
-        {
-            console,
-            window: { location: { href: "https://app.roll20.net/editor/" } },
-            CustomEvent: class CustomEvent { constructor(name, opts) { this.name = name; this.detail = opts?.detail; } },
-            document: {
-                getElementById: (id) => {
-                    if (id === "textchat-input") {
-                        return {
-                            querySelector: (sel) => {
-                                if (sel === "textarea") return txt;
-                                if (sel === "button") return button;
-                                return null;
-                            }
-                        };
-                    }
-                    if (id === "speakingas") return speakingas;
-                    return null;
-                },
-                addEventListener: () => {},
-                dispatchEvent: () => {},
-                querySelector: () => ({ after: () => {} }),
-                createElement: () => ({ remove: () => {}, setAttribute: () => {}, append: () => {} }),
-                head: { appendChild: () => {} },
-                documentElement: { appendChild: () => {} }
-            },
-            navigator: { userAgent: "Mozilla/5.0", platform: "MacIntel" },
-            alertify: { set: () => {}, defaults: {}, dialog: () => {} },
-            chrome: {
-                runtime: {
-                    getURL: (p) => p,
-                    sendMessage: () => {},
-                    onMessage: { addListener: () => {} }
-                },
-                storage: { local: { get: () => {}, set: () => {} }, sync: { get: () => {} } }
-            },
-            $: () => ({ length: 0, append: () => {}, on: () => {}, remove: () => {} })
-        }
-    );
+    });
 
     return { r20, speakers, speakingas };
 }
