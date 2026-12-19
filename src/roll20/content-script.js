@@ -7,6 +7,18 @@ const ROLL20_ADD_GENERIC_DAMAGE_DMG_QUERY = "?{Add %dmgType% damage?|No,0|Yes,%d
 
 var settings = getDefaultSettings();
 
+function findRoll20Speaker(speakingas, character) {
+    if (!character) return null;
+    const name = character.toLowerCase().trim();
+    const options = Array.from(speakingas.children);
+    const exact = options.find(option => option.text.toLowerCase().trim() === name);
+    if (exact) return exact;
+
+    const folded = name.replace(/\s+/g, " ");
+    const matches = options.filter(option => option.text.toLowerCase().trim().replace(/\s+/g, " ") === folded);
+    return matches.length === 1 ? matches[0] : null;
+}
+
 function postChatMessage(message, character = null) {
     const chat = document.getElementById("textchat-input"),
         txt = chat?.querySelector("textarea"),
@@ -17,20 +29,9 @@ function postChatMessage(message, character = null) {
         console.log("Error: Unabled to post message to chat.")
         return;
     }
-    let set_speakingas = true;
     const old_as = speakingas.value;
-    if (character) {
-        character = character.toLowerCase().trim();
-        for (let i = 0; i < (speakingas.children.length); i++) {
-            if (speakingas.children[i].text.toLowerCase().trim() === character) {
-                speakingas.children[i].selected = true;
-                set_speakingas = false;
-                break;
-            }
-        }
-    }
-    if (set_speakingas)
-        speakingas.children[0].selected = true;
+    const speaker = findRoll20Speaker(speakingas, character) || speakingas.children[0];
+    speaker.selected = true;
     const old_text = txt.value;
     txt.value = message;
     btn.click();
@@ -957,8 +958,7 @@ function handleMessage(request, sender, sendResponse) {
             if (!is_gm) {
                 // Add character name only if we can't speak as them
                 const speakingas = document.getElementById("speakingas");
-                const availableAs = Array.from(speakingas.children).map(c => c.text.toLowerCase())
-                if (availableAs.includes(character_name.toLowerCase()))
+                if (findRoll20Speaker(speakingas, character_name))
                     em_command = "/em ";
                 else
                     em_command = `/em | ${character_name} `;
